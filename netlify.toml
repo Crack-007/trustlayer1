@@ -1,0 +1,21 @@
+# Netlify deployment configuration for TrustLayer
+#
+# Set VITE_TRUSTLAYER_REALM in Netlify:
+#   Site configuration -> Environment variables -> Add a variable
+#   Name:  VITE_TRUSTLAYER_REALM
+#   Value: gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer
+#
+# The app uses HashRouter, so routes are served from the root document.
+# The redirect below is a safe fallback for any direct deep links.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

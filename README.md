@@ -106,6 +106,22 @@ account with `GetAccount`, switches networks when needed, and signs writes with
 
 ---
 
+## Deploying the frontend to Netlify
+
+1. Push this repository to GitHub.
+2. In Netlify, choose **Add new site → Import an existing project** and select the repo.
+3. Build settings:
+   - Build command: `npm run build`
+   - Publish directory: `dist`
+4. Add an environment variable:
+   - Name: `VITE_TRUSTLAYER_REALM`
+   - Value: `gno.land/r/<your-admin-address>/trustlayer`
+5. Deploy. The repository includes `netlify.toml` with the build/publish settings.
+
+If you change the realm path later, update the Netlify environment variable and trigger a new deploy.
+
+---
+
 ## Deploying the Gno realm
 
 Requirements: `gnokey` and a funded Onyx account.
