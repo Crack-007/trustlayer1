@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #05080d;
+  --color-ink-soft: #080d15;
+  --color-panel: #0a111a;
+  --color-panel-2: #0d1622;
+  --color-line: #18232f;
+  --color-line-soft: #111b26;
+  --color-mint: #3ee0a8;
+  --color-mint-dim: #1f8f6d;
+  --color-mint-ink: #06231b;
+  --color-violet: #a78bfa;
+  --color-cyan: #22d3ee;
+  --color-amber: #fbbf24;
+  --color-rose: #fb7185;
+
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --shadow-panel: 0 24px 60px -28px rgba(0, 0, 0, 0.9);
+  --shadow-glow: 0 0 0 1px rgba(62, 224, 168, 0.14), 0 20px 60px -30px rgba(62, 224, 168, 0.35);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background-color: var(--color-ink);
+    color: #e6edf5;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  ::selection {
+    background: rgba(62, 224, 168, 0.22);
+    color: #f4fffb;
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  input, textarea, select, button {
+    font: inherit;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #05080d;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1d2a38;
+    border-radius: 999px;
+    border: 2px solid #05080d;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2b3d4f;
+  }
+  :focus-visible {
+    outline: 2px solid rgba(62, 224, 168, 0.6);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.015em;
+  }
+  .text-gradient-mint {
+    background: linear-gradient(100deg, #f2fffb 10%, #9ff5d6 48%, #3ee0a8 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .text-gradient-soft {
+    background: linear-gradient(180deg, #ffffff 20%, #93a5b8 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .card {
+    background: linear-gradient(180deg, rgba(15, 24, 35, 0.92) 0%, rgba(9, 15, 23, 0.94) 100%);
+    border: 1px solid var(--color-line);
+    border-radius: 18px;
+  }
+  .card-flat {
+    background: #0a111a;
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+  }
+  .glass {
+    background: rgba(8, 13, 21, 0.72);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+  }
+  .grid-bg {
+    background-image:
+      linear-gradient(to right, rgba(148, 178, 200, 0.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 178, 200, 0.055) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  .dot-bg {
+    background-image: radial-gradient(rgba(148, 178, 200, 0.14) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  .hairline-top {
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.045);
+  }
+  .ring-track {
+    stroke: rgba(148, 178, 200, 0.13);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .animate-fade-up {
+    animation: fadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-out both;
+  }
+  .animate-float {
+    animation: floaty 7s ease-in-out infinite;
+  }
+  .animate-shimmer {
+    background-size: 200% 100%;
+    animation: shimmer 2.4s linear infinite;
+  }
+  .pulse-dot {
+    position: relative;
+  }
+  .pulse-dot::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+    opacity: 0.5;
+    animation: ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes ping {
+  0% { transform: scale(1); opacity: 0.5; }
+  75%, 100% { transform: scale(2.2); opacity: 0; }
+}
