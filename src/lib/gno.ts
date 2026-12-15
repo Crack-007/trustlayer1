@@ -16,12 +16,12 @@ export const FAUCET_URL = "https://faucet.gno.land";
  */
 export const REALM_PATH =
   (import.meta.env.VITE_TRUSTLAYER_REALM as string | undefined) ||
-  "gno.land/r/trustlayer/v1";
+  "gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer";
 
 export const EXPLORER_TX_URL = `${ONYX_GNOWEB}/x/tx`;
 
 export function gnowebRealmUrl(path = REALM_PATH) {
-  return `${ONYX_GNOWEB}/${path}`;
+  return `${ONYX_GNOWEB}/${path.replace(/^gno\.land\//, "").replace(/^\/+/, "")}`;
 }
 
 export function gnowebTxUrl(hash: string) {
@@ -278,6 +278,11 @@ interface AbciQueryResult {
     Data?: string;
     log?: string;
     Log?: string;
+    ResponseBase?: {
+      Error?: unknown;
+      Data?: string | null;
+      Log?: string | null;
+    };
   };
 }
 
@@ -294,7 +299,7 @@ function encodeBase64(value: string): string {
  * Gno exposes read-only evaluation through ABCI queries. The data payload is
  * `<pkgpath>.<Expr>`, e.g. `gno.land/r/...trustlayer.ProfilesJSON()`.
  * Onyx expects the payload to be base64 encoded, and returns the result value
- * base64 encoded as well.
+ * base64 encoded inside `response.ResponseBase.Data` (or flat fields).
  */
 async function abciQuery(path: string, data: string): Promise<string> {
   const result = await rpc<AbciQueryResult>("abci_query", {
@@ -303,14 +308,15 @@ async function abciQuery(path: string, data: string): Promise<string> {
   });
   const response = result?.response;
   if (!response) throw new Error("The Onyx RPC returned an empty response.");
-  const log = response.log ?? response.Log ?? "";
-  if (log.includes("= Error =") || log.includes("package not found")) {
+  const base = response.ResponseBase;
+  const log = base?.Log ?? response.log ?? response.Log ?? "";
+  if (base?.Error || log.includes("= Error =") || log.includes("package not found")) {
     throw new Error(log.split("\n")[0] || "The realm query failed.");
   }
   if (response.code && response.code !== 0) {
     throw new Error(log || "The realm query failed.");
   }
-  const raw = response.value ?? response.data ?? response.Data ?? "";
+  const raw = base?.Data ?? response.value ?? response.data ?? response.Data ?? "";
   const decoded = decodeMaybeBase64(raw);
   if (!decoded.trim()) throw new Error("The realm returned an empty response.");
   return decoded;

@@ -95,7 +95,7 @@ export default function Issue() {
         : null;
 
   const evidenceError = evidence.trim()
-    ? /^https?:\/\/[^\s]+$/i.test(evidence.trim())
+    ? /^https:\/\/[^\s]+$/i.test(evidence.trim())
       ? null
       : "Use a full https:// URL for the evidence reference."
     : null;

@@ -15,8 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"std"
 )
 
 /* -------------------------------------------------------------------------- */
@@ -94,9 +92,7 @@ type Attestation struct {
 /* -------------------------------------------------------------------------- */
 
 // admin is the only address allowed to manage the issuer registry.
-// Configure this before deploying. The placeholder below is intentionally
-// invalid so a forgotten configuration cannot silently become an admin.
-var admin = "g1trustlayeradmin000000000000000000000000000"
+var admin = "g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6"
 
 var (
 	profiles          = make(map[string]*Profile)
@@ -113,34 +109,38 @@ var (
 /*  Authorization helpers                                                     */
 /* -------------------------------------------------------------------------- */
 
-// txCaller returns the transaction caller address. Cross-realm calls are
-// rejected so a realm cannot act with the authority of its own address.
-func txCaller() std.Address {
-	prev := std.PreviousRealm()
-	if prev.PkgPath() != "" {
-		panic("trustlayer: cross-realm calls are not permitted")
+// txCaller returns the direct transaction caller address. It verifies the
+// crossing realm token is live and rejects cross-realm and MsgRun calls so a
+// realm or ephemeral script cannot act with a user's authority.
+func txCaller(cur realm) address {
+	if !cur.IsCurrent() {
+		panic("trustlayer: invalid realm context")
+	}
+	prev := cur.Previous()
+	if !prev.IsUserCall() {
+		panic("trustlayer: direct user call required")
 	}
 	return prev.Address()
 }
 
-func isAdmin(addr std.Address) bool {
+func isAdmin(addr address) bool {
 	return admin != "" && strings.EqualFold(addr.String(), admin)
 }
 
-func requireAdmin() std.Address {
-	caller := txCaller()
+func requireAdmin(cur realm) address {
+	caller := txCaller(cur)
 	if !isAdmin(caller) {
 		panic("trustlayer: caller is not the protocol administrator")
 	}
 	return caller
 }
 
-func isIssuerAddr(addr std.Address) bool {
+func isIssuerAddr(addr address) bool {
 	return issuers[addr.String()]
 }
 
-func requireIssuer() std.Address {
-	caller := txCaller()
+func requireIssuer(cur realm) address {
+	caller := txCaller(cur)
 	if !isIssuerAddr(caller) {
 		panic("trustlayer: caller is not an authorized issuer")
 	}
@@ -148,8 +148,8 @@ func requireIssuer() std.Address {
 }
 
 // IsIssuer reports whether an address is currently authorized.
-func IsIssuer(address string) bool {
-	return issuers[strings.TrimSpace(address)]
+func IsIssuer(addr string) bool {
+	return issuers[strings.TrimSpace(addr)]
 }
 
 // AdminAddress returns the configured administrator address.
@@ -218,10 +218,10 @@ func validEvidence(evidence string) bool {
 	return strings.HasPrefix(evidence, "https://")
 }
 
-// parseAddress converts a bech32 g1 address string to a std.Address.
+// parseAddress converts a bech32 g1 address string to an address.
 // IsValid checks the native bech32 address format.
-func parseAddress(raw string) std.Address {
-	addr := std.Address(strings.TrimSpace(raw))
+func parseAddress(raw string) address {
+	addr := address(strings.TrimSpace(raw))
 	if !addr.IsValid() {
 		panic("trustlayer: invalid wallet address")
 	}
@@ -234,9 +234,9 @@ func parseAddress(raw string) std.Address {
 
 // RegisterProfile creates a public profile bound to the transaction caller.
 func RegisterProfile(cur realm, username, bio, skills, location string) {
-	caller := txCaller()
-	address := caller.String()
-	if _, exists := profiles[address]; exists {
+	caller := txCaller(cur)
+	callerAddr := caller.String()
+	if _, exists := profiles[callerAddr]; exists {
 		panic("trustlayer: profile already exists for this wallet")
 	}
 
@@ -259,8 +259,8 @@ func RegisterProfile(cur realm, username, bio, skills, location string) {
 	}
 
 	now := time.Now().Unix()
-	profiles[address] = &Profile{
-		Address:   address,
+	profiles[callerAddr] = &Profile{
+		Address:   callerAddr,
 		Username:  username,
 		Bio:       bio,
 		Skills:    parseSkills(skills),
@@ -268,14 +268,14 @@ func RegisterProfile(cur realm, username, bio, skills, location string) {
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	profileByUsername[lower] = address
+	profileByUsername[lower] = callerAddr
 }
 
 // UpdateProfile updates the caller's own profile metadata.
 func UpdateProfile(cur realm, username, bio, skills, location string) {
-	caller := txCaller()
-	address := caller.String()
-	profile, exists := profiles[address]
+	caller := txCaller(cur)
+	callerAddr := caller.String()
+	profile, exists := profiles[callerAddr]
 	if !exists {
 		panic("trustlayer: no profile for this wallet; call RegisterProfile first")
 	}
@@ -295,11 +295,12 @@ func UpdateProfile(cur realm, username, bio, skills, location string) {
 	}
 
 	lower := strings.ToLower(username)
-	if owner, exists := profileByUsername[lower]; exists && owner != address {
+	if owner, exists := profileByUsername[lower]; exists && owner != callerAddr {
 		panic("trustlayer: username is already registered")
 	}
-	if old, exists := profileByUsername[strings.ToLower(profile.Username)]; exists && old == address {
-		delete(profileByUsername, old)
+	oldLower := strings.ToLower(profile.Username)
+	if owner, exists := profileByUsername[oldLower]; exists && owner == callerAddr {
+		delete(profileByUsername, oldLower)
 	}
 
 	profile.Username = username
@@ -307,13 +308,13 @@ func UpdateProfile(cur realm, username, bio, skills, location string) {
 	profile.Skills = parseSkills(skills)
 	profile.Location = location
 	profile.UpdatedAt = time.Now().Unix()
-	profileByUsername[lower] = address
+	profileByUsername[lower] = callerAddr
 }
 
 // AuthorizeIssuer adds an address to the issuer registry. Admin only.
-func AuthorizeIssuer(cur realm, address string) {
-	requireAdmin()
-	addr := parseAddress(address)
+func AuthorizeIssuer(cur realm, issuerAddr string) {
+	requireAdmin(cur)
+	addr := parseAddress(issuerAddr)
 	if isIssuerAddr(addr) {
 		panic("trustlayer: address is already an authorized issuer")
 	}
@@ -324,9 +325,9 @@ func AuthorizeIssuer(cur realm, address string) {
 
 // RevokeIssuer removes an address from the issuer registry. Admin only.
 // Existing attestations remain valid until individually revoked.
-func RevokeIssuer(cur realm, address string) {
-	adminAddr := requireAdmin()
-	addr := parseAddress(address)
+func RevokeIssuer(cur realm, issuerAddr string) {
+	adminAddr := requireAdmin(cur)
+	addr := parseAddress(issuerAddr)
 	if strings.EqualFold(addr.String(), adminAddr.String()) {
 		panic("trustlayer: cannot revoke the administrator")
 	}
@@ -344,7 +345,7 @@ func RevokeIssuer(cur realm, address string) {
 
 // TransferAdmin transfers administrator authority. Admin only.
 func TransferAdmin(cur realm, newAdmin string) {
-	requireAdmin()
+	requireAdmin(cur)
 	addr := parseAddress(newAdmin)
 	admin = addr.String()
 }
@@ -353,7 +354,7 @@ func TransferAdmin(cur realm, newAdmin string) {
 // Only an authorized issuer may call this function; the issuer identity is
 // derived from the transaction caller.
 func IssueAttestation(cur realm, recipient, title, description, category, evidence string) string {
-	issuer := requireIssuer()
+	issuer := requireIssuer(cur)
 
 	recipient = strings.TrimSpace(recipient)
 	title = strings.TrimSpace(title)
@@ -421,7 +422,7 @@ func IssueAttestation(cur realm, recipient, title, description, category, eviden
 // RevokeAttestation revokes a record. Only the original issuer or the
 // administrator may revoke it. The record is never deleted.
 func RevokeAttestation(cur realm, id string) string {
-	caller := txCaller()
+	caller := txCaller(cur)
 	record, exists := attestations[id]
 	if !exists {
 		panic("trustlayer: attestation not found")
@@ -467,7 +468,7 @@ func toHex(value uint64) string {
 
 // newAttestationID derives a deterministic, collision-resistant identifier
 // from the issuer, recipient, title, timestamp and monotonic counter.
-func newAttestationID(issuer, recipient std.Address, title string, now int64) string {
+func newAttestationID(issuer, recipient address, title string, now int64) string {
 	nextID++
 	payload := strings.Join([]string{
 		issuer.String(),
@@ -493,17 +494,17 @@ func AttestationCount() int { return len(attestations) }
 func IssuerCount() int { return len(issuers) }
 
 // ProfileOf returns a profile by wallet address, or nil.
-func ProfileOf(address string) *Profile {
-	return profiles[strings.TrimSpace(address)]
+func ProfileOf(addr string) *Profile {
+	return profiles[strings.TrimSpace(addr)]
 }
 
 // ProfileByUsername returns a profile by username, or nil.
 func ProfileByUsername(username string) *Profile {
-	address, ok := profileByUsername[strings.ToLower(strings.TrimSpace(username))]
+	addr, ok := profileByUsername[strings.ToLower(strings.TrimSpace(username))]
 	if !ok {
 		return nil
 	}
-	return profiles[address]
+	return profiles[addr]
 }
 
 // AttestationOf returns an attestation by ID, or nil.
@@ -512,11 +513,11 @@ func AttestationOf(id string) *Attestation {
 }
 
 // ReputationOf computes reputation from active attestations only.
-func ReputationOf(address string) int {
-	address = strings.TrimSpace(address)
+func ReputationOf(addr string) int {
+	addr = strings.TrimSpace(addr)
 	total := 0
 	for _, record := range attestations {
-		if record.Recipient != address || record.Status != StatusActive {
+		if record.Recipient != addr || record.Status != StatusActive {
 			continue
 		}
 		total += categoryPoints[record.Category]
@@ -525,14 +526,14 @@ func ReputationOf(address string) int {
 }
 
 // BreakdownOf returns points per category for an address.
-func BreakdownOf(address string) map[string]int {
-	address = strings.TrimSpace(address)
+func BreakdownOf(addr string) map[string]int {
+	addr = strings.TrimSpace(addr)
 	result := make(map[string]int, len(categoryOrder))
 	for _, category := range categoryOrder {
 		result[category] = 0
 	}
 	for _, record := range attestations {
-		if record.Recipient != address || record.Status != StatusActive {
+		if record.Recipient != addr || record.Status != StatusActive {
 			continue
 		}
 		result[record.Category] += categoryPoints[record.Category]
@@ -541,11 +542,11 @@ func BreakdownOf(address string) map[string]int {
 }
 
 // AttestationsOf returns all attestation IDs for a recipient.
-func AttestationsOf(address string) []string {
-	address = strings.TrimSpace(address)
+func AttestationsOf(addr string) []string {
+	addr = strings.TrimSpace(addr)
 	result := make([]string, 0)
 	for _, id := range attestationIDs {
-		if attestations[id].Recipient == address {
+		if attestations[id].Recipient == addr {
 			result = append(result, id)
 		}
 	}
@@ -596,18 +597,18 @@ func rfc3339(unix int64) string {
 // ProfilesJSON returns the public profile set as a JSON array.
 func ProfilesJSON() string {
 	addresses := make([]string, 0, len(profiles))
-	for address := range profiles {
-		addresses = append(addresses, address)
+	for addr := range profiles {
+		addresses = append(addresses, addr)
 	}
 	sort.Strings(addresses)
 
 	var b strings.Builder
 	b.WriteString("[")
-	for i, address := range addresses {
+	for i, addr := range addresses {
 		if i > 0 {
 			b.WriteString(",")
 		}
-		p := profiles[address]
+		p := profiles[addr]
 		b.WriteString(`{"address":`)
 		b.WriteString(jsonQuote(p.Address))
 		b.WriteString(`,"username":`)
@@ -683,43 +684,43 @@ func IssuersJSON() string {
 	list := Issuers()
 	var b strings.Builder
 	b.WriteString("[")
-	for i, address := range list {
+	for i, addr := range list {
 		if i > 0 {
 			b.WriteString(",")
 		}
 		b.WriteString(`{"address":`)
-		b.WriteString(jsonQuote(address))
+		b.WriteString(jsonQuote(addr))
 		b.WriteString(`,"name":`)
-		b.WriteString(jsonQuote(address))
+		b.WriteString(jsonQuote(addr))
 		b.WriteString(`,"handle":`)
-		b.WriteString(jsonQuote(address))
+		b.WriteString(jsonQuote(addr))
 		b.WriteString(`,"description":"Authorized TrustLayer issuer"`)
 		b.WriteString(`,"authorizedAt":`)
-		b.WriteString(jsonQuote(rfc3339(issuerAuthorizedAt[address])))
+		b.WriteString(jsonQuote(rfc3339(issuerAuthorizedAt[addr])))
 		b.WriteString(`,"issued":`)
-		b.WriteString(strconv.Itoa(countIssued(address)))
+		b.WriteString(strconv.Itoa(countIssued(addr)))
 		b.WriteString(`,"revoked":`)
-		b.WriteString(strconv.Itoa(countRevoked(address)))
+		b.WriteString(strconv.Itoa(countRevoked(addr)))
 		b.WriteString(`,"verified":true}`)
 	}
 	b.WriteString("]")
 	return b.String()
 }
 
-func countIssued(address string) int {
+func countIssued(addr string) int {
 	count := 0
 	for _, record := range attestations {
-		if record.Issuer == address && record.Status == StatusActive {
+		if record.Issuer == addr && record.Status == StatusActive {
 			count++
 		}
 	}
 	return count
 }
 
-func countRevoked(address string) int {
+func countRevoked(addr string) int {
 	count := 0
 	for _, record := range attestations {
-		if record.Issuer == address && record.Status == StatusRevoked {
+		if record.Issuer == addr && record.Status == StatusRevoked {
 			count++
 		}
 	}
@@ -736,10 +737,10 @@ func Render(path string) string {
 		return renderHome()
 	}
 	if strings.HasPrefix(path, "profile/") {
-		address := strings.TrimPrefix(path, "profile/")
-		profile := ProfileOf(address)
+		addr := strings.TrimPrefix(path, "profile/")
+		profile := ProfileOf(addr)
 		if profile == nil {
-			return "# Profile not found\n\nNo TrustLayer profile exists at " + address + "."
+			return "# Profile not found\n\nNo TrustLayer profile exists at " + addr + "."
 		}
 		return renderProfile(profile)
 	}

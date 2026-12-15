@@ -144,8 +144,8 @@ export default function AttestationDetail() {
 
   const verifyUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/attestations/${attestation.id}`
-      : `/attestations/${attestation.id}`;
+      ? `${window.location.origin}/#/attestations/${attestation.id}`
+      : `/#/attestations/${attestation.id}`;
 
   return (
     <AppShell>

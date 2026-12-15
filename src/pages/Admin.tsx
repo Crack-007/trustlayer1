@@ -32,7 +32,7 @@ import {
   SectionLabel,
   TxFeedback,
 } from "../components/ui";
-import { callRealm, ONYX_CHAIN_ID, REALM_PATH } from "../lib/gno";
+import { callRealm, gnowebRealmUrl, ONYX_CHAIN_ID, REALM_PATH } from "../lib/gno";
 import {
   CATEGORIES,
   CATEGORY_ORDER,
@@ -215,8 +215,8 @@ export default function Admin() {
           }
         >
           Connected as {shortAddress(wallet.account?.address ?? "", 12, 8)}. Registry changes are
-          rejected unless the transaction caller is the realm admin. The current preview does not
-          expose a live admin address.
+          rejected unless the transaction caller is the realm admin
+          {realm.adminAddress ? ` (${shortAddress(realm.adminAddress, 10, 6)}).` : "."}
         </InlineNotice>
       ) : (
         <InlineNotice tone="success" title="Administrator session verified">
@@ -572,7 +572,7 @@ export default function Admin() {
           {dataset.stats.points} points
         </span>
         <a
-          href={`https://onyx.testnets.gno.land/${REALM_PATH}`}
+          href={gnowebRealmUrl(REALM_PATH)}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 hover:text-mint"
