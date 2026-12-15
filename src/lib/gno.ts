@@ -274,23 +274,44 @@ interface AbciQueryResult {
   response?: {
     code?: number;
     value?: string;
+    data?: string;
+    Data?: string;
     log?: string;
+    Log?: string;
   };
+}
+
+function encodeBase64(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary);
 }
 
 /**
  * Gno exposes read-only evaluation through ABCI queries. The data payload is
  * `<pkgpath>.<Expr>`, e.g. `gno.land/r/...trustlayer.ProfilesJSON()`.
- * The returned value is base64 encoded by the RPC transport.
+ * Onyx expects the payload to be base64 encoded, and returns the result value
+ * base64 encoded as well.
  */
 async function abciQuery(path: string, data: string): Promise<string> {
-  const result = await rpc<AbciQueryResult>("abci_query", { path, data });
+  const result = await rpc<AbciQueryResult>("abci_query", {
+    path,
+    data: encodeBase64(data),
+  });
   const response = result?.response;
   if (!response) throw new Error("The Onyx RPC returned an empty response.");
-  if (response.code && response.code !== 0) {
-    throw new Error(response.log || "The realm query failed.");
+  const log = response.log ?? response.Log ?? "";
+  if (log.includes("= Error =") || log.includes("package not found")) {
+    throw new Error(log.split("\n")[0] || "The realm query failed.");
   }
-  const decoded = decodeMaybeBase64(response.value ?? "");
+  if (response.code && response.code !== 0) {
+    throw new Error(log || "The realm query failed.");
+  }
+  const raw = response.value ?? response.data ?? response.Data ?? "";
+  const decoded = decodeMaybeBase64(raw);
   if (!decoded.trim()) throw new Error("The realm returned an empty response.");
   return decoded;
 }
@@ -304,9 +325,14 @@ function extractString(raw: string): string {
   if (!trimmed) throw new Error("The realm returned an empty response.");
   try {
     const parsed = JSON.parse(trimmed) as unknown;
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      const first = parsed[0] as { V?: { value?: unknown }; value?: unknown };
-      const value = first?.V?.value ?? first?.value;
+    const candidates = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray((parsed as { results?: unknown[] })?.results)
+        ? (parsed as { results: unknown[] }).results
+        : [parsed];
+    for (const candidate of candidates) {
+      const item = candidate as { V?: { value?: unknown }; value?: unknown };
+      const value = item?.V?.value ?? item?.value;
       if (typeof value === "string") return value;
       if (value !== undefined && value !== null) return JSON.stringify(value);
     }
@@ -352,7 +378,7 @@ export async function fetchNetworkStatus(): Promise<NetworkStatus> {
     const result = await rpc<{
       node_info?: { network?: string };
       sync_info?: { latest_block_height?: string };
-    }>("status", []);
+    }>("status", ["0"]);
     return {
       reachable: true,
       chainId: result?.node_info?.network,
