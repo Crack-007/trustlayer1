@@ -1,7 +1,7 @@
 # TrustLayer — DoraHacks submission sheet
 
-> Copy the sections below into the hackathon form. Replace every `<placeholder>`.
-> Do **not** add private keys, seed phrases, or private contact details to the public repo.
+> Copy the sections below into the hackathon form. Replace every remaining `<placeholder>`.
+> Do **not** add private keys, seed phrases, deploy keys, or private contact details to any public repo.
 
 ## Project name
 
@@ -13,15 +13,37 @@
 
 ## Short description
 
-TrustLayer is a decentralized reputation and verified contribution protocol on Gno.land. Authorized issuers sign contribution attestations; the protocol derives transparent reputation scores; anyone can independently verify a profile, an attestation, and its revocation state.
+TrustLayer is a decentralized reputation and verified contribution protocol built natively on Gno.land. Authorized issuers write on-chain contribution attestations; transparent category weights derive verifiable reputation scores; revoked records remain auditable but contribute zero points.
 
 ## Detailed description
 
-TrustLayer turns verified work into portable, on-chain credentials. A wallet address is the canonical identity. Authorized issuers write attestations containing the recipient, contribution title, description, category, evidence reference, timestamp, and status. The realm calculates reputation from active records using fixed, published category weights. Revoked records remain publicly auditable but stop contributing points.
+TrustLayer is a decentralized reputation and verified contribution protocol built natively in **Gno** on the **Gno.land Onyx testnet (`onyx-1`)**. Wallet addresses are the canonical identity. Authorized issuers create on-chain contribution attestations. Reputation is derived transparently from active records only—never stored as an arbitrary editable score—and anyone can independently verify a profile, an attestation, its issuer authority, and its revocation status without a wallet or centralized database.
 
-The application includes a premium landing page, wallet connection interface, dashboard, public profile, profile editor, attestation history, attestation verification, issuance composer, public explorer, issuer console, administrator registry, and protocol documentation. It integrates with Adena / GnoConnect and reads live state from the Gno.land Onyx testnet. The Gno realm enforces issuer permissions, revocation rules, input validation, duplicate protection, and caller-identity-based authorization. The frontend never trusts a wallet address supplied by the interface as proof of transaction ownership.
+### Verified On-Chain Deployment (`onyx-1`)
+- **Realm path:** `gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer`
+- **gnoweb URL:** https://onyx.testnets.gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer
+- **RPC:** `https://rpc.onyx.testnets.gno.land:443`
+- **Admin / issuer address:** `g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6`
 
-The hosted build displays a clearly-labelled preview dataset when the realm is not deployed; it never fakes transaction confirmations. Deploy the realm to Onyx to switch to live on-chain data.
+| Step | Function | Transaction hash |
+| --- | --- | --- |
+| Deploy realm | `addpkg` | `gYHlWZwEaAgOoISXiJchs8j/pN0st1D8J3szJmfXYwQ=` |
+| Register profile (`@trustlayer.admin`) | `RegisterProfile` | `NS08ooZ1J0UWadY/fVu9fR7VCs45wi5OWUYQEqHSOBc=` |
+| Authorize issuer | `AuthorizeIssuer` | `VVy4k5ajPvGUSNzSGebhlJHvLqw3BEmDngdp/bEEGZ0=` |
+| Issue attestation #1 (`achievement`, +12 pts, active) | `IssueAttestation` | `uklJdzIvIdV3Zl+S8Htfd9ArxL0zSsNmJH3Ajx3ARY4=` |
+| Issue attestation #2 (`community`, +8 pts, later revoked) | `IssueAttestation` | `In1qw4J31IdUI9CGcO63qC3opNw59ibJwYv3FOwP+og=` |
+| Revoke attestation #2 (`att_44c1feb26efa0efc8d26ff63`, verified on-chain `2026-12-15T21:59:40Z`) | `RevokeAttestation` | *verified on-chain; tx hash not captured* |
+
+Live verified records:
+- **Active (`+12` pts):** `att_13c7e09b7d7378fe8597688a` (*Deployed TrustLayer on Onyx*)
+- **Revoked (`0` pts counted):** `att_44c1feb26efa0efc8d26ff63` (*Onyx RPC Verification Test*)
+- **Live score:** **12 points** (dropped cleanly from 20 → 12 after revocation)
+
+### Architecture & Key Features
+- **Gno Realm (`gno/trustlayer/`):** Zero-dependency realm with `gnomod.toml`, caller-based authorization (`cur realm`, `cur.IsCurrent()`, `cur.Previous().IsUserCall()`), duplicate protection, fixed category weights (`opensource` 15, `achievement` 12, `project` 10, `community` 8, `mentorship` 5), non-destructive revocation, JSON exports (`ProfilesJSON`, `AttestationsJSON`, `IssuersJSON`), and `Render(path)` for gnoweb. Verified with `gno v1.8.1` (`gno test`: 5/5 passing, `gno lint`: clean).
+- **Frontend (React 19 + TypeScript + Vite + Tailwind CSS v4 + Recharts + HashRouter):** Landing, Connect, Dashboard, Public Profile, Edit Profile, Attestations, Attestation Detail, Issue Composer, Public Explorer, Independent Verification (`/verify`), Issuer Console, Admin Registry, Docs, and guided `/demo` page with copyable `gnokey` commands.
+- **Onyx RPC & Adena / GnoConnect (`src/lib/gno.ts`):** Live `abci_query` (`vm/qeval_json` with `vm/qeval` fallback), base64 payload encoding, Onyx `ResponseBase.Data` decoding, wallet detection polling, recheck control, and embedded-iframe detection.
+- **Honest Data States:** Displays clearly labelled `On-chain data` vs `Preview data`; never fakes transaction confirmations.
 
 ## Tags
 
@@ -31,23 +53,21 @@ The hosted build displays a clearly-labelled preview dataset when the realm is n
 
 | Field | Value |
 | --- | --- |
-| GitHub repository | `https://github.com/<your-username>/trustlayer` |
-| Demo video | `<YouTube / Loom / Vimeo / direct .mp4 link>` |
-| Website | `<deployed frontend URL>` |
+| GitHub repository | `https://github.com/Crack-007/trustlayer1` *(ensure visibility is set to Public before submitting — currently returns HTTP 404)* |
+| Demo video | `https://youtu.be/5wiaoosj_SU` |
+| Website | `https://trustlayer2.netlify.app/` |
 | X / Twitter | `<https://x.com/<handle>>` (optional) |
 | LinkedIn | `<https://linkedin.com/in/<handle>>` (optional) |
-| Other | `https://onyx.testnets.gno.land/r/<admin-address>/trustlayer` (deployed realm) |
+| Gno.land testnet deployment (gnoweb) | `https://onyx.testnets.gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer` |
+| Realm path | `gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer` |
 
 ## Team info
 
 | Role | Name | DoraHacks username | Responsibilities |
 | --- | --- | --- | --- |
-| Protocol / smart contracts | `<name>` | `<@username>` | Gno realm, permissions, reputation engine |
-| Frontend / full-stack | `<name>` | `<@username>` | React app, Gno RPC, wallet integration |
-| Product / design | `<name>` | `<@username>` | UX, design system, demo narrative |
-| Growth / documentation | `<name>` | `<@username>` | Docs, submission, community |
+| Solo builder / Protocol, Frontend & Design | `<name>` | `<@username>` | Gno realm, caller-based authorization, reputation engine, React app, Onyx RPC & Adena integration, deployment & docs |
 
-## Contact info (private to organizers)
+## Contact info (private to organizers — do NOT commit to GitHub)
 
 - Email: `<your-email>`
 - Telegram: `<@handle>`
@@ -56,32 +76,20 @@ The hosted build displays a clearly-labelled preview dataset when the realm is n
 
 ## Logo
 
-Use the uploaded square logo:
-
 - `public/trustlayer-logo.png` (512 × 512)
 - `public/trustlayer-logo.svg` (vector source)
+- Fallback default letter: **T**
 
-If the form does not accept SVG, upload the PNG. If upload fails, choose the default letter **T**.
+## Pre-submission checklist
 
-## Demo video outline (3–5 minutes)
-
-1. **0:00–0:30** — Landing page and the trust gap: self-reported work vs. verifiable contribution.
-2. **0:30–1:15** — Connect Adena on Onyx (`onyx-1`), register a profile, show the public profile.
-3. **1:15–2:15** — Administrator authorizes an issuer; issuer signs an attestation; show the transaction hash on gnoweb.
-4. **2:15–3:00** — Recipient profile shows the new record and updated reputation score.
-5. **3:00–3:45** — Public explorer and `/verify` resolve the record independently.
-6. **3:45–4:15** — Revoke the attestation; show the record remains visible but no longer contributes.
-7. **4:15–5:00** — Admin registry, category weights, security model, and why Gno.land is the foundation.
-
-## Required before submitting
-
-- [ ] Public GitHub repository with source, README, and license
-- [ ] Demo video link (YouTube, Vimeo, Loom, or direct `.mp4`)
-- [ ] Deployed website link (or at minimum a local demo link for organizers)
-- [ ] Realm path on Onyx + transaction hashes
-- [ ] Team member DoraHacks usernames
-- [ ] Private contact email / Telegram
+- [x] Realm deployed live on Onyx (`onyx-1`) and verified at `gnoweb HTTP 200`
+- [x] Full live demo cycle executed (`RegisterProfile` → `AuthorizeIssuer` → `IssueAttestation` ×2 → `RevokeAttestation`, score 20 → 12)
+- [x] Demo video uploaded and verified accessible (`https://youtu.be/5wiaoosj_SU`)
+- [x] Live Netlify website deployed (`https://trustlayer2.netlify.app/`, confirmed serving patched `ResponseBase` build targeting `gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer`, Onyx RPC CORS enabled)
+- [ ] Confirm GitHub repository `https://github.com/Crack-007/trustlayer1` is **Public** (currently returns HTTP 404 — or submit `https://github.com/Crack-007/trustlayer` after pushing the latest commit)
+- [ ] Optional: add `RevokeAttestation` transaction hash if recovered from terminal history (state is already verified on-chain as `revoked` at `2026-12-15T21:59:40Z`)
+- [ ] Fill in team name and DoraHacks username; keep email/Telegram in the private organizer field only
 
 ## Security note for judges
 
-TrustLayer never requests or stores seed phrases or private keys. All signing happens inside the wallet. Writes are authorized by the transaction caller inside the Gno realm, not by an address supplied by the frontend.
+TrustLayer never requests or stores seed phrases or private keys. All signing happens inside Adena or the user's local `gnokey`. Writes are authorized by the live transaction caller inside the Gno realm (`cur realm` + `cur.IsCurrent()` + `cur.Previous().IsUserCall()`), never by an address supplied by the frontend.

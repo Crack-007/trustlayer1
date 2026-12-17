@@ -14,6 +14,35 @@ verify a profile, an attestation, an issuer and a revocation state.
 
 ---
 
+## Live deployment (Onyx testnet)
+
+| Item | Value |
+| --- | --- |
+| Network | Gno.land Onyx testnet (`onyx-1`) |
+| RPC | `https://rpc.onyx.testnets.gno.land:443` |
+| Realm path | `gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer` |
+| gnoweb URL | <https://onyx.testnets.gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer> |
+| Admin address | `g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6` |
+| Demo video | <https://youtu.be/5wiaoosj_SU> |
+| Live website | <https://trustlayer2.netlify.app/> |
+
+### Verified on-chain demo transactions
+
+| Step | Function | Transaction hash |
+| --- | --- | --- |
+| Deploy realm | `addpkg` | `gYHlWZwEaAgOoISXiJchs8j/pN0st1D8J3szJmfXYwQ=` |
+| Register profile (`@trustlayer.admin`) | `RegisterProfile` | `NS08ooZ1J0UWadY/fVu9fR7VCs45wi5OWUYQEqHSOBc=` |
+| Authorize issuer | `AuthorizeIssuer` | `VVy4k5ajPvGUSNzSGebhlJHvLqw3BEmDngdp/bEEGZ0=` |
+| Issue attestation #1 (`achievement`, +12 pts, active) | `IssueAttestation` | `uklJdzIvIdV3Zl+S8Htfd9ArxL0zSsNmJH3Ajx3ARY4=` |
+| Issue attestation #2 (`community`, +8 pts, later revoked) | `IssueAttestation` | `In1qw4J31IdUI9CGcO63qC3opNw59ibJwYv3FOwP+og=` |
+| Revoke attestation #2 (`att_44c1feb26efa0efc8d26ff63`, verified on-chain `2026-12-15T21:59:40Z`) | `RevokeAttestation` | *verified on-chain; tx hash not captured* |
+
+Live verified attestation IDs:
+- Active (`+12` pts): `att_13c7e09b7d7378fe8597688a` (*Deployed TrustLayer on Onyx*)
+- Revoked (`0` pts counted): `att_44c1feb26efa0efc8d26ff63` (*Onyx RPC Verification Test*)
+
+---
+
 ## What is included
 
 | Area | Location |
@@ -41,21 +70,14 @@ verify a profile, an attestation, an issuer and a revocation state.
 
 ## Data honesty
 
-The hosted build may not have the realm deployed at the configured path. In that
-case the application shows a **clearly-labelled preview dataset** for inspection.
+If the configured realm is unreachable or not deployed at the configured path,
+the application shows a **clearly-labelled preview dataset** for inspection.
 Preview data is never presented as on-chain state, and the app never resolves a
 failed or missing transaction as successful.
 
-When a wallet is connected and the realm is readable on Onyx, the app switches to
-**live on-chain data** automatically. The data source is visible in the interface
-(`On-chain data` vs `Preview data`).
-
-Transactions are only enabled when:
-
-1. a Gno-compatible wallet is connected,
-2. the wallet is on `onyx-1`,
-3. the configured realm is readable, and
-4. the connected wallet satisfies the realm's authorization rules.
+When the realm is readable on Onyx, the app switches to **live on-chain data**
+automatically (`On-chain data` vs `Preview data`). Write transactions require a
+connected Gno wallet on `onyx-1` (or signing directly via `gnokey`).
 
 ---
 
@@ -77,10 +99,10 @@ npm run preview
 ### Environment
 
 ```dotenv
-VITE_TRUSTLAYER_REALM=gno.land/r/<your-wallet-address>/trustlayer
+VITE_TRUSTLAYER_REALM=gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer
 ```
 
-If unset, the app defaults to `gno.land/r/trustlayer/v1`.
+If unset, the app defaults to `gno.land/r/g1czau33640l6rukkncsn2j3qx6yja6pw7agqsw6/trustlayer`.
 
 ---
 
@@ -103,22 +125,6 @@ The document head includes GnoConnect metadata:
 The app detects `window.adena` (and a `window.gnoConnect` fallback), reads the
 account with `GetAccount`, switches networks when needed, and signs writes with
 `DoContract` `/vm.m_call` messages. Signing never leaves the wallet.
-
----
-
-## Deploying the frontend to Netlify
-
-1. Push this repository to GitHub.
-2. In Netlify, choose **Add new site → Import an existing project** and select the repo.
-3. Build settings:
-   - Build command: `npm run build`
-   - Publish directory: `dist`
-4. Add an environment variable:
-   - Name: `VITE_TRUSTLAYER_REALM`
-   - Value: `gno.land/r/<your-admin-address>/trustlayer`
-5. Deploy. The repository includes `netlify.toml` with the build/publish settings.
-
-If you change the realm path later, update the Netlify environment variable and trigger a new deploy.
 
 ---
 
